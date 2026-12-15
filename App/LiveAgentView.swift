@@ -284,6 +284,8 @@ private struct LiveModelSettingsView: View {
                 Section {
                     NavigationLink("Privacy Policy") { PrivacyPolicyView() }
                         .accessibilityIdentifier("privacy-policy")
+                    NavigationLink("Licenses and Source") { LicensesView() }
+                        .accessibilityIdentifier("licenses-and-source")
                     if invitation == nil, model.settings?.sharingAllowed == true {
                         Button("Stop sharing with the model") {
                             do {
@@ -435,6 +437,66 @@ private struct LiveModelSettingsView: View {
             issue = error.localizedDescription
         }
         pendingTarget = nil
+    }
+}
+
+private struct LicensesView: View {
+    private static let notices = [
+        ("GNU GPL version 3", "OpenMinis-LICENSE"),
+        ("GNU GPL version 2", "BusyBox-LICENSE"),
+        ("Apache License 2.0", "clnkr-LICENSE"),
+        ("Mozilla Public License 2.0", "MPL-2.0"),
+        ("iSH", "LICENSE.md"),
+        ("iSH on the App Store", "LICENSE.IOS"),
+        ("Go and Go mobile", "Go-LICENSE"),
+        ("libapps", "libapps-LICENSE"),
+        ("libarchive", "libarchive-COPYING"),
+        ("Alpine Linux", "Alpine-3.21.0-packages.tsv"),
+        ("Bash and its dependencies", "Alpine-Bash-packages.tsv"),
+        ("Alpine library notices", "Alpine-LICENSES"),
+    ]
+
+    var body: some View {
+        List {
+            Section {
+                Text("Copyright 2026 Brian Cosgrove")
+                Text("The GNU General Public License, version 3, covers Clanky combined with iSH and OpenMinis code. Clanky’s original code is also available under the Apache License, version 2.0. Each Alpine Linux package keeps its own license. Clanky comes without warranty.")
+                if let archive = Self.resource("Clanky-Source.zip") {
+                    ShareLink(item: archive) { Label("Share source code", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("share-source")
+                }
+                Link("View project on GitHub", destination: URL(string: "https://github.com/cosgroveb/clanky")!)
+                    .accessibilityIdentifier("project-source")
+            }
+            Section("Licenses and notices") {
+                ForEach(Self.notices, id: \.1) { title, name in
+                    NavigationLink(title) {
+                        ScrollView {
+                            Text(verbatim: Self.notice(name))
+                                .font(.callout)
+                                .textSelection(.enabled)
+                                .accessibilityIdentifier("license-text")
+                                .padding()
+                        }
+                        .navigationTitle(title)
+                        .navigationBarTitleDisplayMode(.inline)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Licenses and Source")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private static func resource(_ name: String) -> URL? {
+        Bundle.main.url(forResource: name, withExtension: nil, subdirectory: "Notices")
+    }
+
+    private static func notice(_ name: String) -> String {
+        guard let url = resource(name), let text = try? String(contentsOf: url, encoding: .utf8) else {
+            return "Could not open this notice. See Guest/Notices on GitHub."
+        }
+        return text
     }
 }
 

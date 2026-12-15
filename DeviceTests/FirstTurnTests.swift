@@ -3,6 +3,25 @@ import XCTest
 
 final class FirstTurnTests: XCTestCase {
     @MainActor
+    func testLicensesAreAvailableBeforeSetup() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--live-ui-test"]
+        app.launchEnvironment["CLANKY_LIVE_UI_TEST_ID"] = UUID().uuidString
+        app.launch()
+        defer { app.terminate() }
+
+        let licenses = app.buttons["licenses-and-source"]
+        guard licenses.waitForExistence(timeout: 10) else {
+            return XCTFail("Missing Licenses and Source in Model settings")
+        }
+        licenses.tap()
+        XCTAssertTrue(app.links["project-source"].waitForExistence(timeout: 5))
+        app.buttons["GNU GPL version 2"].tap()
+        XCTAssertTrue(app.staticTexts["license-text"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["license-text"].label.contains("Version 2, June 1991"))
+    }
+
+    @MainActor
     func testFamilyLinkShowsDestinationAndRequiresNewCredential() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--live-ui-test"]
