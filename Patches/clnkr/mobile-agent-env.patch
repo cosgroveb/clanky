@@ -1,0 +1,22 @@
+Clanky changes to clnkr effd27d, 2026-12-14. See Guest/Notices/clnkr-LICENSE.
+
+--- a/agent.go
++++ b/agent.go
+@@ -1,8 +1,9 @@
+ package clnkr
+ 
+ import (
+ 	"context"
+ 	"errors"
+ 	"fmt"
++	"maps"
+ 	"strings"
+ 
+@@ -69,4 +70,7 @@
+ 
+ func (a *Agent) Cwd() string { return a.cwd }
+ 
++// Env returns a copy of the environment snapshot used for future commands.
++func (a *Agent) Env() map[string]string { return maps.Clone(a.env) }
++
+ // AddMessages prepends msgs before the first Step/Run call.

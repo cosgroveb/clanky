@@ -1,0 +1,22 @@
+Clanky changes to iSH 0fd17a1, 2026-12-14. See Guest/Notices/LICENSE.md and LICENSE.IOS.
+
+--- a/fs/pipe.c
++++ b/fs/pipe.c
+@@ -1,3 +1,4 @@
++#include <fcntl.h>
+ #include <sys/stat.h>
+ #include <unistd.h>
+ #include "kernel/calls.h"
+@@ -28,6 +29,12 @@
+     if (err < 0)
+         return err;
+ 
++    if (fcntl(p[1], F_SETNOSIGPIPE, 1) < 0) {
++        close(p[0]);
++        close(p[1]);
++        return _EIO;
++    }
++
+     int fp[2];
+     err = fp[0] = pipe_f_create(p[0], flags);
+     if (fp[0] < 0)

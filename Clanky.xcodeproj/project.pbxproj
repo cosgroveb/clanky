@@ -1,0 +1,419 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		100000000000000000000098 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000098; };
+		100000000000000000000099 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000099; };
+		100000000000000000000001 /* ClankyApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000001; };
+		100000000000000000000002 /* TurnController.swift in App Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002; };
+		100000000000000000000003 /* TurnController.swift in Test Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000002; };
+		100000000000000000000004 /* BridgeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000003; };
+		100000000000000000000005 /* AppLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000004; };
+		100000000000000000000007 /* MobileTest.xcframework in Test Frameworks */ = {isa = PBXBuildFile; fileRef = 200000000000000000000006; };
+		100000000000000000000010 /* ModelWaitFace.swift */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010; };
+		100000000000000000000011 /* SimulatorTurnView.swift */ = {isa = PBXBuildFile; fileRef = 200000000000000000000011; };
+		100000000000000000000013 /* ModelWaitFaceTests.swift */ = {isa = PBXBuildFile; fileRef = 200000000000000000000013; };
+		100000000000000000000020 /* GuestKernel.c */ = {isa = PBXBuildFile; fileRef = 200000000000000000000020; };
+		100000000000000000000021 /* GuestSignals.c */ = {isa = PBXBuildFile; fileRef = 200000000000000000000021; };
+		100000000000000000000022 /* GuestRunner.m */ = {isa = PBXBuildFile; fileRef = 200000000000000000000022; };
+		100000000000000000000023 /* GuestSnapshot.m */ = {isa = PBXBuildFile; fileRef = 200000000000000000000023; };
+		100000000000000000000024 /* GuestMobileRunner.m */ = {isa = PBXBuildFile; fileRef = 200000000000000000000024; };
+		100000000000000000000025 /* GuestRootfs.m */ = {isa = PBXBuildFile; fileRef = 200000000000000000000025; };
+		100000000000000000000028 /* Notices in Resources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000028; };
+		100000000000000000000014 /* ModelWaitFace.swift in Test Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000010; };
+		100000000000000000000030 /* LiveAgentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000030; };
+		100000000000000000000031 /* LiveAgentModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000031; };
+		100000000000000000000032 /* LiveSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000032; };
+		100000000000000000000033 /* LiveSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000033; };
+		100000000000000000000035 /* FirstTurnTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000035; };
+		100000000000000000000036 /* LoopbackResponsesServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000036; };
+		100000000000000000000034 /* LiveSettings.swift in Test Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000032; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		300000000000000000000001 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 900000000000000000000001;
+			proxyType = 1;
+			remoteGlobalIDString = 500000000000000000000001;
+			remoteInfo = "Clanky";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		200000000000000000000098 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		200000000000000000000099 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		200000000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClankyApp.swift; sourceTree = "<group>"; };
+		200000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TurnController.swift; sourceTree = "<group>"; };
+		200000000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BridgeTests.swift; sourceTree = "<group>"; };
+		200000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLaunchTests.swift; sourceTree = "<group>"; };
+		200000000000000000000005 = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = build/Mobile.xcframework; sourceTree = SOURCE_ROOT; };
+		200000000000000000000006 = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = build/test/MobileTest.xcframework; sourceTree = SOURCE_ROOT; };
+		200000000000000000000007 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = "Clanky.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000008 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = BridgeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000009 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = DeviceTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		200000000000000000000010 /* ModelWaitFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelWaitFace.swift"; sourceTree = "<group>"; };
+		200000000000000000000011 /* SimulatorTurnView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SimulatorTurnView.swift"; sourceTree = "<group>"; };
+		200000000000000000000012 /* Clanky-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Clanky-Bridging-Header.h"; sourceTree = "<group>"; };
+		200000000000000000000013 /* ModelWaitFaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ModelWaitFaceTests.swift"; sourceTree = "<group>"; };
+		200000000000000000000020 /* GuestKernel.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "GuestKernel.c"; sourceTree = "<group>"; };
+		200000000000000000000021 /* GuestSignals.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = "GuestSignals.c"; sourceTree = "<group>"; };
+		200000000000000000000022 /* GuestRunner.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "GuestRunner.m"; sourceTree = "<group>"; };
+		200000000000000000000023 /* GuestSnapshot.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "GuestSnapshot.m"; sourceTree = "<group>"; };
+		200000000000000000000024 /* GuestMobileRunner.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "GuestMobileRunner.m"; sourceTree = "<group>"; };
+		200000000000000000000025 /* GuestRootfs.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = "GuestRootfs.m"; sourceTree = "<group>"; };
+		200000000000000000000026 /* GuestRootfs.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "GuestRootfs.h"; sourceTree = "<group>"; };
+		200000000000000000000027 /* GuestMobileRunner.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "GuestMobileRunner.h"; sourceTree = "<group>"; };
+		200000000000000000000028 /* Guest notices */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Guest/Notices; sourceTree = SOURCE_ROOT; };
+		200000000000000000000030 /* LiveAgentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAgentView.swift; sourceTree = "<group>"; };
+		200000000000000000000031 /* LiveAgentModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveAgentModel.swift; sourceTree = "<group>"; };
+		200000000000000000000032 /* LiveSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSettings.swift; sourceTree = "<group>"; };
+		200000000000000000000033 /* LiveSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSettingsTests.swift; sourceTree = "<group>"; };
+		200000000000000000000035 /* FirstTurnTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstTurnTests.swift; sourceTree = "<group>"; };
+		200000000000000000000036 /* LoopbackResponsesServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopbackResponsesServer.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		400000000000000000000001 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		400000000000000000000002 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000007,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		600000000000000000000001 = {
+			isa = PBXGroup;
+			children = (600000000000000000000002, 600000000000000000000003, 600000000000000000000004, 600000000000000000000005, 600000000000000000000006, 600000000000000000000007,);
+			sourceTree = "<group>";
+		};
+		600000000000000000000002 = {
+			isa = PBXGroup;
+			children = (200000000000000000000001, 200000000000000000000099, 200000000000000000000098, 200000000000000000000002, 200000000000000000000010, 200000000000000000000011, 200000000000000000000012, 200000000000000000000030, 200000000000000000000031, 200000000000000000000032,);
+			path = App;
+			sourceTree = "<group>";
+		};
+		600000000000000000000003 = {
+			isa = PBXGroup;
+			children = (200000000000000000000003, 200000000000000000000013, 200000000000000000000033,);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		600000000000000000000004 = {
+			isa = PBXGroup;
+			children = (200000000000000000000004, 200000000000000000000035, 200000000000000000000036,);
+			path = DeviceTests;
+			sourceTree = "<group>";
+		};
+		600000000000000000000005 = {
+			isa = PBXGroup;
+			children = (200000000000000000000005, 200000000000000000000006, 200000000000000000000028,);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		600000000000000000000006 = {
+			isa = PBXGroup;
+			children = (200000000000000000000007, 200000000000000000000008, 200000000000000000000009,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		600000000000000000000007 = {
+			isa = PBXGroup;
+			children = (200000000000000000000020, 200000000000000000000021, 200000000000000000000022, 200000000000000000000023, 200000000000000000000024, 200000000000000000000025, 200000000000000000000026, 200000000000000000000027,);
+			path = Guest;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		500000000000000000000001 /* Clanky */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00000000000000000000002;
+			buildPhases = (700000000000000000000001, 400000000000000000000001, 700000000000000000000004, 700000000000000000000005,);
+			dependencies = ();
+			name = "Clanky";
+			productName = "Clanky";
+			productReference = 200000000000000000000007;
+			productType = "com.apple.product-type.application";
+		};
+		500000000000000000000002 /* BridgeTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00000000000000000000003;
+			buildPhases = (700000000000000000000002, 400000000000000000000002,);
+			dependencies = ();
+			name = BridgeTests;
+			productName = BridgeTests;
+			productReference = 200000000000000000000008;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		500000000000000000000003 /* DeviceTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B00000000000000000000004;
+			buildPhases = (700000000000000000000003,);
+			dependencies = (800000000000000000000001,);
+			name = DeviceTests;
+			productName = DeviceTests;
+			productReference = 200000000000000000000009;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		900000000000000000000001 = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					500000000000000000000003 = {TestTargetID = 500000000000000000000001; };
+				};
+			};
+			buildConfigurationList = B00000000000000000000001;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base,);
+			mainGroup = 600000000000000000000001;
+			productRefGroup = 600000000000000000000006;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (500000000000000000000001, 500000000000000000000002, 500000000000000000000003,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		700000000000000000000004 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000028, 100000000000000000000099, 100000000000000000000098,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		700000000000000000000005 /* Copy guest resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(CLANKY_ROOTFS_ARCHIVE)",
+				"$(CLANKY_GUEST_DEPS)/resources/libvdso.so.elf",
+			);
+			name = "Copy guest resources";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/$(CLANKY_ROOTFS_NAME).zip",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/libvdso.so.elf",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\ncp \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_0\"\ncp \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_1\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		700000000000000000000001 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000001, 100000000000000000000002, 100000000000000000000010, 100000000000000000000011, 100000000000000000000020, 100000000000000000000021, 100000000000000000000022, 100000000000000000000023, 100000000000000000000024, 100000000000000000000025, 100000000000000000000030, 100000000000000000000031, 100000000000000000000032,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		700000000000000000000002 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000003, 100000000000000000000004, 100000000000000000000013, 100000000000000000000014, 100000000000000000000033, 100000000000000000000034,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		700000000000000000000003 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (100000000000000000000005, 100000000000000000000035, 100000000000000000000036,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		800000000000000000000001 = {
+			isa = PBXTargetDependency;
+			target = 500000000000000000000001;
+			targetProxy = 300000000000000000000001;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A00000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		A00000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to the model endpoint you select on your local network.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_ARC = YES;
+
+				FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(CLANKY_MOBILE_SLICE)");
+
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "GUEST_ARM64=1");
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(CLANKY_GUEST_HEADERS)", "$(CLANKY_GUEST_HEADERS)/ish");
+
+				CLANKY_GUEST_DEPS = "$(SRCROOT)/build/guest-deps";
+				CLANKY_GUEST_HEADERS = "$(CLANKY_GUEST_DEPS)/include";
+				CLANKY_GUEST_LIBS = "$(CLANKY_GUEST_DEPS)/libs";
+				"CLANKY_GUEST_LIBS[sdk=iphonesimulator*]" = "$(CLANKY_GUEST_DEPS)/libs/iphonesimulator";
+				CLANKY_ROOTFS_ARCHIVE = "$(CLANKY_GUEST_DEPS)/resources/alpine-rootfs.zip";
+				CLANKY_ROOTFS_NAME = alpine-rootfs;
+				CLANKY_MOBILE_SLICE = "$(SRCROOT)/build/Mobile.xcframework/ios-arm64";
+				"CLANKY_MOBILE_SLICE[sdk=iphonesimulator*]" = "$(SRCROOT)/build/Mobile.xcframework/ios-arm64-simulator";
+				OTHER_LDFLAGS = ("$(inherited)", "-ObjC", "-framework", Mobile, "$(CLANKY_GUEST_LIBS)/libish.a", "$(CLANKY_GUEST_LIBS)/libish_emu.a", "$(CLANKY_GUEST_LIBS)/libfakefs.a", "-force_load", "$(CLANKY_GUEST_LIBS)/libish_aot.a", "-lsqlite3", "-lresolv", "-lz");
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG $(CLANKY_SWIFT_CONDITIONS)";
+				SWIFT_OBJC_BRIDGING_HEADER = "App/Clanky-Bridging-Header.h";
+				INFOPLIST_FILE = App/Info.plist;
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.clanky.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A00000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Connect to the model endpoint you select on your local network.";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_ARC = YES;
+
+				FRAMEWORK_SEARCH_PATHS = ("$(inherited)", "$(CLANKY_MOBILE_SLICE)");
+
+				GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "GUEST_ARM64=1");
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(CLANKY_GUEST_HEADERS)", "$(CLANKY_GUEST_HEADERS)/ish");
+
+				CLANKY_GUEST_DEPS = "$(SRCROOT)/build/guest-deps";
+				CLANKY_GUEST_HEADERS = "$(CLANKY_GUEST_DEPS)/include";
+				CLANKY_GUEST_LIBS = "$(CLANKY_GUEST_DEPS)/libs";
+				"CLANKY_GUEST_LIBS[sdk=iphonesimulator*]" = "$(CLANKY_GUEST_DEPS)/libs/iphonesimulator";
+				CLANKY_ROOTFS_ARCHIVE = "$(CLANKY_GUEST_DEPS)/resources/alpine-rootfs.zip";
+				CLANKY_ROOTFS_NAME = alpine-rootfs;
+				CLANKY_MOBILE_SLICE = "$(SRCROOT)/build/Mobile.xcframework/ios-arm64";
+				"CLANKY_MOBILE_SLICE[sdk=iphonesimulator*]" = "$(SRCROOT)/build/Mobile.xcframework/ios-arm64-simulator";
+				OTHER_LDFLAGS = ("$(inherited)", "-ObjC", "-framework", Mobile, "$(CLANKY_GUEST_LIBS)/libish.a", "$(CLANKY_GUEST_LIBS)/libish_emu.a", "$(CLANKY_GUEST_LIBS)/libfakefs.a", "-force_load", "$(CLANKY_GUEST_LIBS)/libish_aot.a", "-lsqlite3", "-lresolv", "-lz");
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(CLANKY_SWIFT_CONDITIONS)";
+				SWIFT_OBJC_BRIDGING_HEADER = "App/Clanky-Bridging-Header.h";
+				INFOPLIST_FILE = App/Info.plist;
+				MARKETING_VERSION = 1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				PRODUCT_BUNDLE_IDENTIFIER = ai.clanky.ios;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A00000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = ai.clanky.ios.bridgetests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = BRIDGE_TESTS;
+			};
+			name = Debug;
+		};
+		A00000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_BUNDLE_IDENTIFIER = ai.clanky.ios.bridgetests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = iphonesimulator;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = BRIDGE_TESTS;
+			};
+			name = Release;
+		};
+		A00000000000000000000007 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(CLANKY_SWIFT_CONDITIONS)";
+				PRODUCT_BUNDLE_IDENTIFIER = ai.clanky.ios.devicetests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = "Clanky";
+			};
+			name = Debug;
+		};
+		A00000000000000000000008 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Manual;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) $(CLANKY_SWIFT_CONDITIONS)";
+				PRODUCT_BUNDLE_IDENTIFIER = ai.clanky.ios.devicetests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = "Clanky";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B00000000000000000000001 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A00000000000000000000001, A00000000000000000000002,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00000000000000000000002 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A00000000000000000000003, A00000000000000000000004,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00000000000000000000003 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A00000000000000000000005, A00000000000000000000006,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B00000000000000000000004 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (A00000000000000000000007, A00000000000000000000008,);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 900000000000000000000001;
+}

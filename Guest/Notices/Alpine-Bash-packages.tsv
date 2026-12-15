@@ -1,0 +1,4 @@
+bash	5.2.37-r0	GPL-3.0-or-later
+libncursesw	6.5_p20241006-r3	X11
+ncurses-terminfo-base	6.5_p20241006-r3	X11
+readline	8.2.13-r0	GPL-3.0-or-later

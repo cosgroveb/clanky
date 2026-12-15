@@ -1,0 +1,102 @@
+Clanky changes to clnkr effd27d, 2026-12-14. See Guest/Notices/clnkr-LICENSE.
+
+--- a/internal/providers/openairesponses/openairesponses.go
++++ b/internal/providers/openairesponses/openairesponses.go
+@@ -29,6 +29,7 @@
+ 	useBashToolCalls   bool
+ 	unattended         bool
+ 	client             *http.Client
++	validateResponse   func(int, []byte) error
+ }
+ 
+ type Options struct {
+@@ -37,6 +38,8 @@
+ 	HasMaxOutputTokens bool
+ 	UseBashToolCalls   bool
+ 	Unattended         bool
++	Client             *http.Client
++	ValidateResponse   func(int, []byte) error
+ }
+ 
+ // NewModel sets up an OpenAI Responses adapter.
+@@ -46,6 +49,10 @@
+ 
+ // NewModelWithOptions sets up an OpenAI Responses adapter with request options.
+ func NewModelWithOptions(baseURL, apiKey, model, systemPrompt string, opts Options) *Model {
++	client := opts.Client
++	if client == nil {
++		client = &http.Client{Timeout: 240 * time.Second}
++	}
+ 	return &Model{
+ 		baseURL:            baseURL,
+ 		apiKey:             apiKey,
+@@ -56,7 +63,8 @@
+ 		hasMaxOutputTokens: opts.HasMaxOutputTokens,
+ 		useBashToolCalls:   opts.UseBashToolCalls,
+ 		unattended:         opts.Unattended,
+-		client:             &http.Client{Timeout: 240 * time.Second},
++		client:             client,
++		validateResponse:   opts.ValidateResponse,
+ 	}
+ }
+ 
+@@ -469,10 +477,22 @@
+ 	}
+ 	defer resp.Body.Close() //nolint:errcheck
+ 
+-	respBody, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
++	limit := int64(maxResponseBytes)
++	if m.validateResponse != nil {
++		limit++
++	}
++	respBody, err := io.ReadAll(io.LimitReader(resp.Body, limit))
+ 	if err != nil {
+ 		return nil, 0, "", fmt.Errorf("read response: %w", err)
+ 	}
++	if m.validateResponse != nil {
++		if len(respBody) > maxResponseBytes {
++			return nil, 0, "", fmt.Errorf("response exceeds size limit")
++		}
++		if err := m.validateResponse(resp.StatusCode, respBody); err != nil {
++			return nil, 0, "", err
++		}
++	}
+ 	return respBody, resp.StatusCode, resp.Header.Get("Retry-After"), nil
+ }
+ 
+--- /dev/null
++++ b/mobileprovider/responses.go
+@@ -0,0 +1,19 @@
++package mobileprovider
++
++import (
++	"net/http"
++
++	"github.com/clnkr-ai/clnkr"
++	"github.com/clnkr-ai/clnkr/internal/providers/openairesponses"
++)
++
++var _ clnkr.FinalSummaryModel = (*openairesponses.Model)(nil)
++
++// NewResponses uses the pinned Responses adapter with a caller-scoped client.
++func NewResponses(baseURL, modelID, apiKey, prompt string, client *http.Client, validateResponse func(int, []byte) error) clnkr.Model {
++	return openairesponses.NewModelWithOptions(baseURL, apiKey, modelID, prompt, openairesponses.Options{
++		UseBashToolCalls: true,
++		Client:           client,
++		ValidateResponse: validateResponse,
++	})
++}
+--- a/agent.go
++++ b/agent.go
+@@ -34,2 +34,3 @@
+ 	MaxSteps    int
++	AllowDirectReplies bool
+ 	ActProtocol ActProtocol
+--- a/run_policy.go
++++ b/run_policy.go
+@@ -94,2 +94,5 @@
+ func (s *runPolicyState) handleDone(a *Agent, turn *DoneTurn) (bool, error) {
++	if a.AllowDirectReplies && s.commandsUsed == 0 && turn.Verification.Status == VerificationNotVerified && len(turn.Verification.Checks) == 0 {
++		return true, nil
++	}
+ 	if !s.gateCompletions {

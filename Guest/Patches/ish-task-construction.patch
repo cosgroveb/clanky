@@ -1,0 +1,291 @@
+Clanky changes to iSH 0fd17a1, 2026-12-14. See Guest/Notices/LICENSE.md and LICENSE.IOS.
+
+--- a/kernel/init.c
++++ b/kernel/init.c
+@@ -1,4 +1,5 @@
+ #include <signal.h>
++#include <stdatomic.h>
+ #include <string.h>
+ #include <time.h>
+ #include <sys/stat.h>
+@@ -29,7 +30,6 @@
+     sigemptyset(&sigact.sa_mask);
+     sigaddset(&sigact.sa_mask, SIGUSR1);
+     sigaction(SIGUSR1, &sigact, NULL);
+-    signal(SIGPIPE, SIG_IGN);
+ }
+ 
+ // copied from include/asm-generic/resource.h in the kernel
+@@ -52,12 +52,60 @@
+     [RLIMIT_RTTIME_]     = {RLIM_INFINITY_, RLIM_INFINITY_},
+ };
+ 
+-// TODO error propagation
++#ifdef CLANKY_GUEST_TESTING
++static _Atomic int fail_allocation;
++void ish_guest_fail_allocation(int step) {
++    atomic_store(&fail_allocation, step);
++}
++#endif
++
++void ish_guest_discard_unstarted(struct task *task) {
++    struct task *previous = current;
++    current = task;
++    if (task->mm)
++        mm_release(task->mm);
++    if (task->sighand)
++        sighand_release(task->sighand);
++    if (task->files && !IS_ERR(task->files))
++        fdtable_release(task->files);
++    if (task->fs) {
++        if (task->fs->pwd)
++            fd_close(task->fs->pwd);
++        if (task->fs->root && !IS_ERR(task->fs->root))
++            fd_close(task->fs->root);
++        free(task->fs);
++    }
++
++    current = previous;
++    lock(&pids_lock);
++    if (task->group) {
++        struct tgroup *group = task->group;
++        lock(&group->lock);
++        task_leave_session(task);
++        list_remove_safe(&group->pgroup);
++        unlock(&group->lock);
++        cond_destroy(&group->stopped_cond);
++        cond_destroy(&group->child_exit);
++        free(group);
++    }
++    task_destroy(task);
++    unlock(&pids_lock);
++}
++
+ static struct task *construct_task(struct task *parent) {
+-    struct task *task = task_create_(parent);
+-
+-    struct tgroup *group = malloc(sizeof(struct tgroup));
+-    *group = (struct tgroup) {};
++#ifdef CLANKY_GUEST_TESTING
++    int fail = parent ? atomic_exchange(&fail_allocation, 0) : 0;
++#else
++    int fail = 0;
++#endif
++    struct task *task = fail == 1 ? NULL : task_create_embedded();
++    if (!task)
++        return ERR_PTR(_ENOMEM);
++
++    struct tgroup *group = fail == 2 ? NULL : calloc(1, sizeof(*group));
++    int error = _ENOMEM;
++    if (!group)
++        goto failed;
+     list_init(&group->threads);
+     lock_init(&group->lock);
+     cond_init(&group->child_exit);
+@@ -75,24 +123,40 @@
+     list_add(&group->threads, &task->group_links);
+     task->group = group;
+     task->tgid = task->pid;
+-    task_setsid(task);
+-
+-    task_set_mm(task, mm_new());
++
++    struct mm *mm = mm_new();
++    if (!mm)
++        goto failed;
++    task_set_mm(task, mm);
+     task->sighand = sighand_new();
+-    task->files = fdtable_new(3); // why is there a 3 here
++    if (!task->sighand)
++        goto failed;
++    task->files = fdtable_new(4);
++    if (IS_ERR(task->files)) {
++        error = PTR_ERR(task->files);
++        goto failed;
++    }
+ 
+     task->fs = fs_info_new();
++    if (!task->fs)
++        goto failed;
+     task->fs->umask = 0022;
+-    // we'll need to have current set to do the open call
+     struct task *old_current = current;
+     current = task;
+     task->fs->root = generic_open("/", O_RDONLY_, 0);
+-    if (IS_ERR(task->fs->root))
+-        return ERR_PTR(task->fs->root);
++    current = old_current;
++    if (IS_ERR(task->fs->root)) {
++        error = PTR_ERR(task->fs->root);
++        goto failed;
++    }
+     task->fs->pwd = fd_retain(task->fs->root);
+-    current = old_current;
+-
++
++    task->parent = parent;
+     return task;
++
++failed:
++    ish_guest_discard_unstarted(task);
++    return ERR_PTR(error);
+ }
+ 
+ int become_first_process() {
+@@ -103,6 +167,7 @@
+     if (IS_ERR(task))
+         return PTR_ERR(task);
+ 
++    task_publish_embedded(task);
+     current = task;
+     return 0;
+ }
+--- a/kernel/exit.c
++++ b/kernel/exit.c
+@@ -556,6 +556,15 @@
+     return true;
+ }
+ 
++// Embedded reaper for children of the non-running PID 1.
++void ish_guest_reap_zombie(struct task *parent, struct task *task) {
++    struct task *previous = current;
++    current = parent;
++    struct siginfo_ info = {};
++    reap_if_zombie(task, &info, NULL, WEXITED_);
++    current = previous;
++}
++
+ static bool notify_if_stopped(struct task *task, struct siginfo_ *info_out) {
+     lock(&task->group->lock);
+     bool stopped = task->group->stopped;
+--- a/kernel/task.h
++++ b/kernel/task.h
+@@ -20,6 +20,9 @@
+     struct mem *mem; // pointer to mm.mem, for convenience
+     pthread_t thread;
+     uint64_t threadid;
++    uint64_t embedded_context; // inherited from parent, protected by pids_lock
++    bool embedded_thread_started; // protected by pids_lock
++    bool embedded_hidden; // protected by pids_lock
+ 
+     struct tgroup *group; // immutable
+     struct list group_links;
+@@ -163,6 +166,8 @@
+ // parent as NULL to create the init process. Returns NULL if out of memory.
+ // Ends with an underscore because there's a mach function by the same name
+ struct task *task_create_(struct task *parent);
++struct task *task_create_embedded(void);
++void task_publish_embedded(struct task *task);
+ // Removes the process from the process table and frees it. Must be called with pids_lock.
+ void task_destroy(struct task *task);
+ 
+@@ -248,6 +253,7 @@
+ 
+ struct pid {
+     dword_t id;
++    bool embedded_reserved; // protected by pids_lock
+     struct task *task;
+     struct list session;
+     struct list pgroup;
+--- a/kernel/task.c
++++ b/kernel/task.c
+@@ -15,7 +15,7 @@
+ lock_t pids_lock = LOCK_INITIALIZER;
+ 
+ static bool pid_empty(struct pid *pid) {
+-    return pid->task == NULL && list_empty(&pid->session) && list_empty(&pid->pgroup);
++    return !pid->embedded_reserved && pid->task == NULL && list_empty(&pid->session) && list_empty(&pid->pgroup);
+ }
+ 
+ struct pid *pid_get(dword_t id) {
+@@ -42,7 +42,7 @@
+     return task;
+ }
+ 
+-struct task *task_create_(struct task *parent) {
++static struct task *task_create_with_visibility(struct task *parent, bool hidden) {
+     lock(&pids_lock);
+     static int cur_pid = 0;
+     do {
+@@ -71,7 +71,10 @@
+     if (parent != NULL)
+         *task = *parent;
+     task->pid = pid->id;
+-    pid->task = task;
++    task->embedded_thread_started = false;
++    task->embedded_hidden = hidden;
++    pid->embedded_reserved = hidden;
++    pid->task = hidden ? NULL : task;
+ 
+ #ifdef GUEST_ARM64
+     // Invalidate exclusive monitor after copying parent state.
+@@ -121,6 +124,33 @@
+     lock_init(&task->ptrace.lock);
+     cond_init(&task->ptrace.cond);
+     return task;
++}
++
++struct task *task_create_(struct task *parent) {
++    return task_create_with_visibility(parent, false);
++}
++
++struct task *task_create_embedded(void) {
++    return task_create_with_visibility(NULL, true);
++}
++
++static void task_publish_embedded_locked(struct task *task) {
++    struct pid *pid = pid_get(task->pid);
++    struct tgroup *group = task->group;
++    group->sid = group->pgid = task->pid;
++    list_add(&pid->session, &group->session);
++    list_add(&pid->pgroup, &group->pgroup);
++    if (task->parent)
++        list_add(&task->parent->children, &task->siblings);
++    pid->task = task;
++    pid->embedded_reserved = false;
++    task->embedded_hidden = false;
++}
++
++void task_publish_embedded(struct task *task) {
++    lock(&pids_lock);
++    task_publish_embedded_locked(task);
++    unlock(&pids_lock);
+ }
+ 
+ // Deferred-free list for task structs.
+@@ -143,7 +173,9 @@
+ 
+ void task_destroy(struct task *task) {
+     list_remove(&task->siblings);
+-    pid_get(task->pid)->task = NULL;
++    struct pid *pid = pid_get(task->pid);
++    pid->task = NULL;
++    pid->embedded_reserved = false;
+ 
+     // Flush old deferred frees first — they've had time to quiesce.
+     flush_deferred_frees();
+@@ -233,7 +265,9 @@
+ }
+ 
+ static void *task_thread(void *vtask) {
++    lock(&pids_lock);
+     current = vtask;
++    unlock(&pids_lock);
+     update_thread_name();
+     task_run_current();
+     die("task_thread returned"); // above function call should never return
+@@ -251,7 +285,14 @@
+     // thread was never started. Under thread-stack exhaustion (EAGAIN) that
+     // has to become a guest-visible clone() failure, not a dead task or a
+     // die(). [T-ish-jit-oom-abort]
++    lock(&pids_lock);
+     int err = pthread_create(&task->thread, &task_thread_attr, task_thread, task);
++    if (err == 0) {
++        task->embedded_thread_started = true;
++        if (task->embedded_hidden)
++            task_publish_embedded_locked(task);
++    }
++    unlock(&pids_lock);
+     if (err != 0)
+         return err == EAGAIN ? _EAGAIN : _ENOMEM;
+     return 0;
