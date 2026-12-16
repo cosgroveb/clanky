@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -36,6 +37,7 @@ type Session struct {
 type bridgeEvent struct {
 	Kind        string                `json:"kind"`
 	Text        string                `json:"text,omitempty"`
+	Choices     []string              `json:"choices,omitempty"`
 	Command     string                `json:"command,omitempty"`
 	Directory   []byte                `json:"directory,omitempty"`
 	WaitID      int64                 `json:"wait_id,omitempty"`
@@ -109,7 +111,7 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 		}
 	}))
 	var answer string
-	var question string
+	var clarification *clnkr.ClarifyTurn
 	var cancelMessage string
 	s.agent.Notify = func(event clnkr.Event) {
 		switch event := event.(type) {
@@ -117,7 +119,7 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 			if done, ok := event.Turn.(*clnkr.DoneTurn); ok {
 				answer = done.Summary
 			} else if clarify, ok := event.Turn.(*clnkr.ClarifyTurn); ok {
-				question = clarify.Question
+				clarification = clarify
 			}
 		case clnkr.EventCommandStart:
 			emit(bridgeEvent{
@@ -154,7 +156,7 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 		terminal = "guest_cleanup_failed"
 	case ctx.Err() != nil || errors.Is(err, context.Canceled):
 		terminal = "cancelled"
-	case errors.Is(err, clnkr.ErrClarificationNeeded) && question != "":
+	case errors.Is(err, clnkr.ErrClarificationNeeded) && clarification != nil && clarification.Question != "":
 		terminal = "clarification"
 	case errors.As(err, &redirect):
 		terminal = "setup_required"
@@ -168,7 +170,8 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 	event := bridgeEvent{Kind: terminal}
 	switch terminal {
 	case "clarification":
-		answer = question
+		answer = clarification.Question
+		event.Choices = clarification.Choices
 	case "guest_cleanup_failed":
 		answer = s.guest.cleanupFailure
 	case "cancelled":
@@ -261,6 +264,10 @@ func (s *Session) emit(turnID int64, event bridgeEvent, credentials credentialSe
 			event.Destination = ""
 		}
 		event.Text = redact(event.Text)
+		event.Choices = slices.Clone(event.Choices)
+		for i, choice := range event.Choices {
+			event.Choices[i] = redact(choice)
+		}
 		event.Command = redact(event.Command)
 		event.Stdout = redact(event.Stdout)
 		event.Stderr = redact(event.Stderr)

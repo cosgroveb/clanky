@@ -20,8 +20,10 @@ struct LiveAgentView: View {
                         Text(verbatim: exchange.reply).textSelection(.enabled)
                     }
                     if !model.question.isEmpty { question(model.question) }
-                    Text(verbatim: model.status)
-                        .accessibilityIdentifier("turn-status")
+                    if !model.status.isEmpty {
+                        Text(verbatim: model.status)
+                            .accessibilityIdentifier("turn-status")
+                    }
                     ModelWaitFace(waitID: model.waitID)
                     GuestSetupView(model: model)
 
@@ -36,6 +38,20 @@ struct LiveAgentView: View {
                         Text(verbatim: answer)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("final-answer")
+                        if model.prompt.isEmpty && !model.needsSetup {
+                            ForEach(model.choices.indices, id: \.self) { index in
+                                let choice = model.choices[index]
+                                Button {
+                                    guard model.prompt.isEmpty else { return }
+                                    model.prompt = choice
+                                    editingPrompt = true
+                                } label: {
+                                    Text(verbatim: choice)
+                                }
+                                .buttonStyle(.bordered)
+                                .accessibilityHint("Fills the message field for you to edit.")
+                            }
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

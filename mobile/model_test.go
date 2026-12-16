@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -334,6 +335,7 @@ func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
 		{"opaque replay", 200, `{"output":[{"type":"reasoning","encrypted_content":"` + escapedKey + `"},` + fixtureCall + `]}`},
 		{"unknown nested string after tool call", 200, cleanCall[:len(cleanCall)-1] + `,"unknown":{"nested":["` + escapedKey + `"]}}`},
 		{"duplicate unknown field name", 200, cleanCall[:len(cleanCall)-1] + `,"` + escapedKey + `":0,"` + escapedKey + `":1}`},
+		{"suggested reply", 200, responseWithText(`{"turn":{"type":"clarify","question":"Which one?","choices":["` + escapedKey + `"]}}`)},
 		{"structured final text", 200, responseWithText(strings.Replace(fixtureDone, "Wire exchange complete.", escapedKey, 1))},
 		{"joined final text", 200, responseWithText(split[0]+`\u0066i`, "x"+split[1])},
 		{"oversized response", 200, cleanCall + strings.Repeat(" ", 1<<20) + fixtureKey},
@@ -420,12 +422,21 @@ func TestLiveResponsesRejectsCredentialInResolvedWorkdir(t *testing.T) {
 }
 
 func TestConversationWithoutBash(t *testing.T) {
-	for _, tc := range []struct{ kind, turn, text string }{
-		{"clarification", `{"turn":{"type":"clarify","question":"How many people?"}}`, "How many people?"},
-		{"completed", `{"turn":{"type":"done","summary":"Try bean tacos.","verification":{"status":"not_verified","checks":[]},"known_risks":[]}}`, "Try bean tacos."},
+	for _, tc := range []struct {
+		name, kind, turn, text string
+		choices                []string
+	}{
+		{"question only", "clarification", `{"turn":{"type":"clarify","question":"How many people?"}}`, "How many people?", nil},
+		{"suggestions", "clarification", `{"turn":{"type":"clarify","question":"How many people?","choices":["Two","Four"]}}`, "How many people?", []string{"Two", "Four"}},
+		{"empty choices", "clarification", `{"turn":{"type":"clarify","question":"How many people?","choices":[]}}`, "How many people?", nil},
+		{"invalid choices", "clarification", `{"turn":{"type":"clarify","question":"How many people?","choices":true}}`, "How many people?", nil},
+		{"mixed choices", "clarification", `{"turn":{"type":"clarify","question":"How many people?","choices":[" Two ","",23,"Two",null,"Four"]}}`, "How many people?", []string{"Two", "Four"}},
+		{"completed", "completed", `{"turn":{"type":"done","summary":"Try bean tacos.","verification":{"status":"not_verified","checks":[]},"known_risks":[]}}`, "Try bean tacos.", nil},
 	} {
-		t.Run(tc.kind, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
 			server := newFixtureNetwork(t).server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
 				fmt.Fprint(w, responseWithText(tc.turn))
 			}), false)
 			sink := make(testSink, 10)
@@ -437,8 +448,11 @@ func TestConversationWithoutBash(t *testing.T) {
 				t.Fatal(err)
 			}
 			assertWait(t, sink, 1, 1)
-			if got := receive(t, sink).event; got.Kind != tc.kind || got.Text != tc.text {
+			if got := receive(t, sink).event; got.Kind != tc.kind || got.Text != tc.text || !slices.Equal(got.Choices, tc.choices) {
 				t.Fatalf("conversation event = %+v", got)
+			}
+			if n := calls.Load(); n != 1 {
+				t.Fatalf("model requests = %d, want 1", n)
 			}
 		})
 	}

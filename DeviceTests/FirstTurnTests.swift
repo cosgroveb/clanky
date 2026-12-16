@@ -44,6 +44,66 @@ final class FirstTurnTests: XCTestCase {
     }
 
     @MainActor
+    func testClarificationFillsAnEditableReply() throws {
+        continueAfterFailure = false
+        let key = "clanky-loopback-acceptance-key"
+        let model = "clanky-responses-fixture"
+        let server = try LoopbackResponsesServer(key: key, model: model, exchanges: [
+            .init(accept: { $0.hasPrompt("Plan dinner.") }, body: response([
+                "type": "clarify", "question": "How many people?", "choices": ["Two", "Four"]
+            ])),
+            .init(accept: { $0.hasPrompt("Two adults") }, body: response([
+                "type": "clarify", "question": "What would you like?"
+            ])),
+            .init(accept: { $0.hasPrompt("Soup") }, body: done("Soup for two adults.")),
+        ])
+        defer { server.stop() }
+        let endpoint = try server.start()
+        let app = XCUIApplication()
+        app.launchArguments = ["--live-ui-test"]
+        app.launchEnvironment["CLANKY_LIVE_UI_TEST_ID"] = UUID().uuidString
+        app.launch()
+        defer { app.terminate() }
+
+        try configure(app, endpoint: endpoint, model: model, key: key)
+        waitForLabel("Ready", on: app.staticTexts["turn-status"])
+        let prompt = app.descendants(matching: .any)["prompt"]
+        let answer = app.staticTexts["final-answer"]
+        let two = app.buttons["Two"]
+        submit("Plan dinner.", in: app)
+        server.releaseFirstResponse()
+        waitForLabel("How many people?", on: answer)
+        XCTAssertFalse(app.staticTexts["turn-status"].exists)
+        XCTAssertTrue(two.exists)
+        XCTAssertTrue(app.buttons["Four"].exists)
+
+        prompt.tap()
+        prompt.typeText("3")
+        XCTAssertFalse(two.exists)
+        XCTAssertFalse(app.buttons["Four"].exists)
+        XCTAssertEqual(prompt.value as? String, "3")
+        prompt.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(two.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Four"].exists)
+
+        two.tap()
+        XCTAssertEqual(prompt.value as? String, "Two")
+        XCTAssertFalse(two.exists)
+        XCTAssertFalse(app.buttons["Four"].exists)
+        prompt.typeText(" adults")
+        XCTAssertEqual(prompt.value as? String, "Two adults")
+        app.buttons["run"].tap()
+        waitForLabel("What would you like?", on: answer)
+        XCTAssertFalse(app.staticTexts["turn-status"].exists)
+        XCTAssertFalse(two.exists)
+        XCTAssertFalse(app.buttons["Four"].exists)
+        XCTAssertTrue(app.staticTexts["How many people?"].exists)
+        submit("Soup", in: app)
+        waitForLabel("Soup for two adults.", on: answer)
+        server.verifyExchanges()
+    }
+
+    @MainActor
     func testLiveResponsesRunsBashAndCancelsGuestProcesses() throws {
         continueAfterFailure = false
         let key = "clanky-loopback-acceptance-key"
@@ -155,7 +215,11 @@ final class FirstTurnTests: XCTestCase {
         XCTAssertTrue(approve.waitForExistence(timeout: 5))
         approve.tap()
         let skipPasswordSave = app.buttons["Not Now"]
-        if skipPasswordSave.waitForExistence(timeout: 8) { skipPasswordSave.tap() }
+        if skipPasswordSave.waitForExistence(timeout: 8) {
+            XCTAssertTrue(skipPasswordSave.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            skipPasswordSave.tap()
+            XCTAssertTrue(skipPasswordSave.waitForNonExistence(timeout: 5))
+        }
     }
 
     @MainActor
@@ -198,6 +262,10 @@ final class FirstTurnTests: XCTestCase {
                 "evidence": "The tool result contained the expected exit status and output.",
             ]]],
         ]
+        return try response(turn)
+    }
+
+    private func response(_ turn: [String: Any]) throws -> Data {
         let text = try JSONSerialization.data(withJSONObject: ["turn": turn])
         return try JSONSerialization.data(withJSONObject: ["output": [[
             "type": "message", "role": "assistant",

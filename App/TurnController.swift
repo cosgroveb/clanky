@@ -37,6 +37,7 @@ struct TurnEvent: Decodable {
     let kind: Kind
     let waitID: Int64?
     let text: String?
+    let choices: [String]?
     let redirectURL: String?
     let command: String?
     let directory: Data?
@@ -45,7 +46,7 @@ struct TurnEvent: Decodable {
     let outcome: Outcome?
 
     enum CodingKeys: String, CodingKey {
-        case kind, text, command, directory, stdout, stderr, outcome
+        case kind, text, choices, command, directory, stdout, stderr, outcome
         case redirectURL = "destination"
         case waitID = "wait_id"
     }

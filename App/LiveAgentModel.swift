@@ -29,6 +29,7 @@ final class LiveAgentModel: ObservableObject {
     @Published private(set) var activeCommand: TurnEvent?
     @Published private(set) var results: [TurnEvent] = []
     @Published private(set) var answer: String?
+    @Published private(set) var choices: [String] = []
     @Published private(set) var redirect: Redirect?
     @Published private var credentialUnavailable = false
 
@@ -167,11 +168,13 @@ final class LiveAgentModel: ObservableObject {
             question = ""
             results = []
             answer = nil
+            choices = []
         }
         status = "Ready"
     }
 
     private func visibleStateContains(_ key: String) -> Bool {
+        if choices.contains(where: { $0.contains(key) }) { return true }
         if history.contains(where: { $0.question.contains(key) || $0.reply.contains(key) }) { return true }
         if [question, prompt, answer, status, redirect?.target].contains(where: { $0?.contains(key) == true }) {
             return true
@@ -202,6 +205,7 @@ final class LiveAgentModel: ObservableObject {
         prompt = ""
         results = []
         answer = nil
+        choices = []
         running = true
         status = "Working…"
     }
@@ -266,7 +270,8 @@ final class LiveAgentModel: ObservableObject {
                 status = "Stopped"
             case .clarification:
                 answer = event.text
-                status = "Reply to the model’s question."
+                choices = event.choices ?? []
+                status = ""
             case .setupRequired:
                 let target = event.redirectURL.flatMap { try? Self.canonicalDestination($0) }
                 redirect = Redirect(target: target)

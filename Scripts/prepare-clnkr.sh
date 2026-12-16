@@ -5,7 +5,11 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 source=${CLNKR_SOURCE:-"$root/../clnkr"}
 revision=effd27de6db10f2592986a0a63418f61bc165a80
 destination="$root/build/deps/clnkr"
-patches=("$root/Patches/clnkr/mobile-responses.patch" "$root/Patches/clnkr/mobile-agent-env.patch")
+patches=(
+    "$root/Patches/clnkr/mobile-responses.patch"
+    "$root/Patches/clnkr/mobile-agent-env.patch"
+    "$root/Patches/clnkr/mobile-clarification.patch"
+)
 patch_hash=$(shasum -a 256 "${patches[@]}" | awk '{print $1}' | shasum -a 256)
 patch_hash=${patch_hash%% *}
 stamp=$(printf '%s\n%s' "$revision" "$patch_hash")

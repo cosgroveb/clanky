@@ -1,0 +1,103 @@
+Clanky changes to clnkr effd27d, 2026-12-16. See Guest/Notices/clnkr-LICENSE.
+
+--- a/protocol.go
++++ b/protocol.go
+@@ -28,2 +28,3 @@
+-	Question  string `json:"question"`
+-	Reasoning string `json:"reasoning,omitempty"`
++	Question  string   `json:"question"`
++	Choices   []string `json:"choices,omitempty"`
++	Reasoning string   `json:"reasoning,omitempty"`
+@@ -78,0 +80 @@
++	Choices      []string                `json:"choices,omitempty"`
+--- a/turn_canonical.go
++++ b/turn_canonical.go
+@@ -40 +40 @@
+-		env = jsonEnvelope{Type: "clarify", Question: v.Question, Reasoning: v.Reasoning}
++		env = jsonEnvelope{Type: "clarify", Question: v.Question, Choices: v.Choices, Reasoning: v.Reasoning}
+--- a/turnschema.go
++++ b/turnschema.go
+@@ -13,0 +14 @@
++	Choices      json.RawMessage `json:"choices"`
+@@ -70,0 +72 @@
++			rawTurnField{"choices", env.Choices},
+@@ -110 +112,7 @@
+-		return &ClarifyTurn{Question: question, Reasoning: env.Reasoning}, nil
++		var choices []string
++		if env.Choices != nil {
++			if err := json.Unmarshal(env.Choices, &choices); err != nil {
++				return nil, fmt.Errorf("%w: %v", ErrInvalidJSON, err)
++			}
++		}
++		return &ClarifyTurn{Question: question, Choices: choices, Reasoning: env.Reasoning}, nil
+@@ -121,0 +130 @@
++			rawTurnField{"choices", env.Choices},
+--- a/internal/providers/actwire/protocol.go
++++ b/internal/providers/actwire/protocol.go
+@@ -22,0 +23 @@
++	Choices      []string          `json:"choices,omitempty"`
+@@ -149,0 +151 @@
++			"choices":   map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+@@ -153 +155 @@
+-		"required": []string{"type", "bash", "question", "summary", "reasoning"},
++		"required": []string{"type", "bash", "question", "choices", "summary", "reasoning"},
+@@ -270,0 +273 @@
++	Choices      json.RawMessage   `json:"choices"`
+@@ -339,0 +343,4 @@
++	if _, ok := fields["choices"]; ok && turnType != "clarify" {
++		return fmt.Errorf("%w: only clarify turns allow choices", clnkr.ErrInvalidJSON)
++	}
++
+@@ -613 +620,5 @@
+-		return &clnkr.ClarifyTurn{Question: payload.Question, Reasoning: payload.Reasoning}, nil
++		return &clnkr.ClarifyTurn{
++			Question:  payload.Question,
++			Choices:   clarificationChoices(payload.Choices),
++			Reasoning: payload.Reasoning,
++		}, nil
+@@ -742,0 +754 @@
++				Choices:   v.Choices,
+@@ -836,0 +849,22 @@
++
++// A malformed suggestion should not hide a valid question.
++func clarificationChoices(raw json.RawMessage) []string {
++	var items []any
++	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
++		return nil
++	}
++	var choices []string
++	seen := make(map[string]bool)
++	for _, item := range items {
++		text, ok := item.(string)
++		if !ok {
++			continue
++		}
++		text = strings.TrimSpace(normalizeHumanText(text))
++		if text != "" && !seen[text] {
++			seen[text] = true
++			choices = append(choices, text)
++		}
++	}
++	return choices
++}
+--- a/internal/providers/actwire/protocol_test.go
++++ b/internal/providers/actwire/protocol_test.go
+@@ -86,0 +87,10 @@
++		},
++		{
++			name:    "act cannot suggest replies",
++			raw:     `{"turn":{"type":"act","bash":{"commands":[{"command":"pwd","workdir":null}]},"choices":[]}}`,
++			wantErr: clnkr.ErrInvalidJSON,
++		},
++		{
++			name:    "done cannot suggest replies",
++			raw:     `{"turn":{"type":"done","summary":"Done","verification":{"status":"not_verified","checks":[]},"known_risks":[],"choices":[]}}`,
++			wantErr: clnkr.ErrInvalidJSON,
+@@ -276 +286 @@
+-		[]string{"type", "bash", "question", "summary", "reasoning"},
++		[]string{"type", "bash", "question", "choices", "summary", "reasoning"},
+@@ -281,0 +292,4 @@
++	want := map[string]any{"type": "array", "items": map[string]any{"type": "string"}}
++	if got := properties["choices"]; !reflect.DeepEqual(got, want) {
++		t.Fatalf("clarify choices schema = %#v", got)
++	}
