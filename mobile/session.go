@@ -74,9 +74,6 @@ func (s *Session) Start(turnID int64, prompt string) error {
 	if s.live != nil && s.live.pending != nil {
 		return errors.New("a settings update is pending")
 	}
-	if s.model.credentials.contains(prompt) {
-		return errors.New("the prompt contains a model credential")
-	}
 	if turnID <= s.lastID {
 		return errors.New("turn ID must increase")
 	}
@@ -98,8 +95,8 @@ func (s *Session) Cancel(turnID int64) {
 }
 
 func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
-	credentials := s.model.credentials
-	emit := func(event bridgeEvent) { s.emit(turnID, event, credentials) }
+	key := s.model.key
+	emit := func(event bridgeEvent) { s.emit(turnID, event, key) }
 	var waitID int64
 	ctx = context.WithValue(ctx, modelDirectoryKey{}, s.agent.Cwd)
 	ctx = context.WithValue(ctx, modelWaitKey{}, modelWait(func() func() {
@@ -138,7 +135,7 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 			})
 		case clnkr.EventProtocolFailure:
 			reason := event.Reason
-			if len(credentials) != 0 {
+			if key != "" {
 				reason = "The model sent a response that did not follow the protocol."
 			}
 			emit(bridgeEvent{Kind: "protocol_failure", Text: reason})
@@ -181,9 +178,6 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 		event.Destination = redirect.target
 	case "failed":
 		answer = "The model could not finish the turn."
-		if errors.Is(err, errModelCredential) {
-			answer = "The model endpoint rejected the API key."
-		}
 	}
 	event.Text = answer
 	emit(event)
@@ -197,7 +191,7 @@ type modelWait func() func()
 
 type waitModel struct {
 	clnkr.Model
-	credentials credentialSet
+	key credential
 }
 
 func (m waitModel) Query(ctx context.Context, messages []clnkr.Message) (clnkr.Response, error) {
@@ -216,7 +210,7 @@ func (m waitModel) query(ctx context.Context, query func(context.Context, []clnk
 	end := begin()
 	defer end()
 	response, err := query(ctx, messages)
-	if len(m.credentials) == 0 {
+	if m.key == "" {
 		return response, err
 	}
 	if err != nil {
@@ -226,20 +220,17 @@ func (m waitModel) query(ctx context.Context, query func(context.Context, []clnk
 			return clnkr.Response{}, redirect
 		case errors.Is(err, clnkr.ErrContextLengthExceeded):
 			return clnkr.Response{}, clnkr.ErrContextLengthExceeded
-		case errors.Is(err, errModelCredential):
-			return clnkr.Response{}, errModelCredential
 		default:
 			return clnkr.Response{}, errModelRequest
 		}
 	}
 	directory := ctx.Value(modelDirectoryKey{}).(func() string)
-	for _, key := range m.credentials {
-		if err := screenParsedResponse(response, key); err != nil {
-			return clnkr.Response{}, err
-		}
-		if turn, ok := response.Turn.(*clnkr.ActTurn); ok && resolvesToCredential(turn, directory(), key) {
-			return clnkr.Response{}, errUnsafeResponse
-		}
+	key := string(m.key)
+	if err := screenParsedResponse(response, key); err != nil {
+		return clnkr.Response{}, err
+	}
+	if turn, ok := response.Turn.(*clnkr.ActTurn); ok && resolvesToCredential(turn, directory(), key) {
+		return clnkr.Response{}, errUnsafeResponse
 	}
 	return response, nil
 }
@@ -257,10 +248,10 @@ func resolvesToCredential(turn *clnkr.ActTurn, cwd, key string) bool {
 	return false
 }
 
-func (s *Session) emit(turnID int64, event bridgeEvent, credentials credentialSet) {
-	if len(credentials) != 0 {
-		redact := credentials.redact
-		if credentials.contains(event.Destination) {
+func (s *Session) emit(turnID int64, event bridgeEvent, key credential) {
+	if key != "" {
+		redact := key.redact
+		if key.contains(event.Destination) {
 			event.Destination = ""
 		}
 		event.Text = redact(event.Text)

@@ -27,7 +27,7 @@ type guestExecutor struct {
 	runner         GuestRunner
 	env            map[string]string
 	cleanupFailure string
-	credentials    credentialSet
+	key            credential
 }
 
 var (
@@ -73,7 +73,7 @@ func (g *guestExecutor) Execute(ctx context.Context, command string, dir string)
 	if g.runner == nil {
 		return guestFailure("guest runner is not configured")
 	}
-	if g.credentials.contains(command) || g.credentials.inGuestState(dir, g.env) {
+	if g.key.contains(command) || g.key.inGuestState(dir, g.env) {
 		return guestFailure("the guest command contains a model credential")
 	}
 	state := guestState{Directory: []byte(dir)}
@@ -141,13 +141,13 @@ func (g *guestExecutor) decodeCompletion(payload string) clnkr.CommandResult {
 	if g.cleanupFailure != "" || (result.Outcome.Type == clnkr.CommandOutcomeCancelled && message != "") {
 		result.Outcome.Type = clnkr.CommandOutcomeError
 	}
-	if g.credentials.inGuestState(result.PostCwd, result.PostEnv) {
+	if g.key.inGuestState(result.PostCwd, result.PostEnv) {
 		result.PostCwd, result.PostEnv = "", nil
 	}
-	result.Stdout = g.credentials.redact(result.Stdout)
-	result.Stderr = g.credentials.redact(result.Stderr)
-	result.Outcome.Message = g.credentials.redact(result.Outcome.Message)
-	result.Outcome.Reason = g.credentials.redact(result.Outcome.Reason)
+	result.Stdout = g.key.redact(result.Stdout)
+	result.Stderr = g.key.redact(result.Stderr)
+	result.Outcome.Message = g.key.redact(result.Outcome.Message)
+	result.Outcome.Reason = g.key.redact(result.Outcome.Reason)
 	return result
 }
 

@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/http"
 	"net/url"
 	"strings"
 
@@ -28,12 +27,11 @@ Example direct reply to "What can I make with eggs?":
 </protocol>`
 
 var (
-	errModelRequest    = errors.New("the model request failed")
-	errModelCredential = errors.New("the model endpoint rejected the API key")
-	errUnsafeResponse  = errors.New("the model returned a response that cannot be retained safely")
+	errModelRequest   = errors.New("the model request failed")
+	errUnsafeResponse = errors.New("the model returned a response that cannot be retained safely")
 )
 
-// NewLiveSession creates a fresh agent and HTTP client for one approved credential.
+// NewLiveSession creates a fresh agent for one approved credential.
 // initialStateJSON contains a base64 directory and base64 environment names and values.
 // Set allowHTTP only after the user approves HTTP for this API base URL.
 func NewLiveSession(runner GuestRunner, sink EventSink, initialStateJSON, baseURL, modelID, apiKey string, allowHTTP bool) (*Session, error) {
@@ -41,24 +39,23 @@ func NewLiveSession(runner GuestRunner, sink EventSink, initialStateJSON, baseUR
 	if runner == nil || sink == nil || json.Unmarshal([]byte(initialStateJSON), &state) != nil {
 		return nil, errors.New("the initial guest state is invalid")
 	}
-	credentials := credentialSet(nil).including(apiKey)
-	base, model, err := prepareLiveModel(baseURL, modelID, apiKey, allowHTTP, credentials)
+	base, model, err := prepareLiveModel(baseURL, modelID, apiKey, allowHTTP)
 	if err != nil {
 		return nil, err
 	}
 	env, ok := state.decode()
 	dir := string(state.Directory)
-	if !ok || credentials.inGuestState(dir, env) {
+	if !ok || model.key.inGuestState(dir, env) {
 		return nil, errors.New("the initial guest state is invalid")
 	}
-	session := newSessionWithModel(model, &guestExecutor{runner: runner, credentials: credentials}, sink, dir, env)
+	session := newSessionWithModel(model, &guestExecutor{runner: runner, key: model.key}, sink, dir, env)
 	session.agent.ActProtocol = clnkr.ActProtocolToolCalls
 	session.agent.AllowDirectReplies = true
 	session.live = &liveSession{destination: base.String(), startupDir: dir, startupEnv: env}
 	return session, nil
 }
 
-func prepareLiveModel(baseURL, modelID, apiKey string, allowHTTP bool, credentials credentialSet) (url.URL, waitModel, error) {
+func prepareLiveModel(baseURL, modelID, apiKey string, allowHTTP bool) (url.URL, waitModel, error) {
 	base, err := parseDestination(baseURL)
 	if err != nil {
 		return url.URL{}, waitModel{}, err
@@ -69,35 +66,15 @@ func prepareLiveModel(baseURL, modelID, apiKey string, allowHTTP bool, credentia
 	if apiKey == "" || strings.ContainsFunc(apiKey, func(char rune) bool { return char < '!' || char > '~' }) {
 		return url.URL{}, waitModel{}, errors.New("enter a valid API key")
 	}
+	key := credential(apiKey)
 	modelID = strings.TrimSpace(modelID)
-	if modelID == "" || credentials.contains(modelID) || credentials.contains(base.String()) || credentials.contains(baseURL) {
+	if modelID == "" || key.contains(modelID) || key.contains(base.String()) || key.contains(baseURL) {
 		return url.URL{}, waitModel{}, errors.New("enter a model ID and API base URL without the API key")
 	}
 
 	client := scopedModelClient(base, apiKey)
-	transport := client.Transport
-	screen := &screenedModelTransport{credentials: credentials}
-	client.Transport = screen
-	model := mobileprovider.NewResponses(base.String(), modelID, apiKey, assistantPrompt, client,
-		func(status int, body []byte) error { return validateResponsesBody(status, body, credentials) })
-	if err := checkLiveRequests(model); err != nil {
-		return url.URL{}, waitModel{}, err
-	}
-	screen.next = transport
-	return base, waitModel{Model: model, credentials: credentials}, nil
-}
-
-func validateResponsesBody(status int, body []byte, credentials credentialSet) error {
-	if status == http.StatusUnauthorized || status == http.StatusForbidden {
-		return errModelCredential
-	}
-	if credentials.inJSON(body) {
-		return errUnsafeResponse
-	}
-	if status == http.StatusOK && !json.Valid(body) {
-		return errUnsafeResponse
-	}
-	return nil
+	model := mobileprovider.NewResponses(base.String(), modelID, apiKey, assistantPrompt, client, nil)
+	return base, waitModel{Model: model, key: key}, nil
 }
 
 // screenModelJSON visits every string token, including duplicate and unknown fields.

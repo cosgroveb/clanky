@@ -144,9 +144,6 @@ func TestLiveResponsesExchangeAndRotation(t *testing.T) {
 				t.Fatal("accepted a turn before committing the settings update")
 			}
 			update.Commit()
-			if err := session.Start(id, "never send "+fixtureKey); err == nil {
-				t.Fatal("accepted a prompt containing a former credential")
-			}
 			if err := session.Start(id, test.name); err != nil {
 				t.Fatal(err)
 			}
@@ -330,6 +327,7 @@ func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
 		body   string
 	}{
 		{"authentication", 401, `{"error":{"message":"Invalid credential"}}`},
+		{"forbidden", 403, "Invalid credential"},
 		{"authentication echo", 401, `{"error":{"message":"` + escapedKey + `"}}`},
 		{"executable argument", 200, `{"output":[{"type":"function_call","name":"bash","call_id":"call_1","arguments":` + string(args) + `}]}`},
 		{"opaque replay", 200, `{"output":[{"type":"reasoning","encrypted_content":"` + escapedKey + `"},` + fixtureCall + `]}`},
@@ -338,7 +336,6 @@ func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
 		{"suggested reply", 200, responseWithText(`{"turn":{"type":"clarify","question":"Which one?","choices":["` + escapedKey + `"]}}`)},
 		{"structured final text", 200, responseWithText(strings.Replace(fixtureDone, "Wire exchange complete.", escapedKey, 1))},
 		{"joined final text", 200, responseWithText(split[0]+`\u0066i`, "x"+split[1])},
-		{"oversized response", 200, cleanCall + strings.Repeat(" ", 1<<20) + fixtureKey},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := network.server(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -368,7 +365,7 @@ func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
 			if got.Kind != "failed" {
 				t.Fatalf("terminal event = %+v", got)
 			}
-			if test.status == http.StatusUnauthorized && got.Text != "The model endpoint rejected the API key." {
+			if test.status >= 400 && got.Text != "The model could not finish the turn." {
 				t.Fatalf("credential rejection event = %+v", got)
 			}
 			if launches.Load() != 0 {

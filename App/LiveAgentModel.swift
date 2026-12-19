@@ -148,9 +148,6 @@ final class LiveAgentModel: ObservableObject {
         defer { update?.discard() }
         let (saved, session) = try store.save(endpoint: endpoint, modelID: modelID, newKey: key,
                                               approval: approval, previous: previous) { next, key in
-            if !key.isEmpty, visibleStateContains(key) {
-                throw LiveSettingsError.credentialInSettings
-            }
             guard let controller else { return try makeController(next, key: key) }
             if next.credentialRevision != previous?.credentialRevision || next.modelID != previous?.modelID {
                 update = try controller.stageLiveUpdate(endpoint: next.endpoint, modelID: next.modelID,
@@ -171,19 +168,6 @@ final class LiveAgentModel: ObservableObject {
             choices = []
         }
         status = "Ready"
-    }
-
-    private func visibleStateContains(_ key: String) -> Bool {
-        if choices.contains(where: { $0.contains(key) }) { return true }
-        if history.contains(where: { $0.question.contains(key) || $0.reply.contains(key) }) { return true }
-        if [question, prompt, answer, status, redirect?.target].contains(where: { $0?.contains(key) == true }) {
-            return true
-        }
-        return results.contains { result in
-            let directory = result.directory.map { String(decoding: $0, as: UTF8.self) }
-            return [result.text, result.command, directory, result.stdout, result.stderr,
-                    result.outcome?.reason, result.outcome?.message].contains { $0?.contains(key) == true }
-        }
     }
 
     func declineRedirect() {

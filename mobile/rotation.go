@@ -1,12 +1,7 @@
 package mobile
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"io"
-	"net/http"
-	"slices"
 	"strings"
 
 	"github.com/clnkr-ai/clnkr"
@@ -36,22 +31,16 @@ func (s *Session) StageLiveUpdate(baseURL, modelID, apiKey string, allowHTTP boo
 		return nil, errors.New("the live session is unavailable for a settings update")
 	}
 
-	credentials := s.model.credentials.including(apiKey)
-	base, model, err := prepareLiveModel(baseURL, modelID, apiKey, allowHTTP, credentials)
+	base, model, err := prepareLiveModel(baseURL, modelID, apiKey, allowHTTP)
 	if err != nil {
 		return nil, err
 	}
 	// The startup state remains available for subsequent destination changes.
-	if credentials.inGuestState(s.live.startupDir, s.live.startupEnv) {
+	if model.key.inGuestState(s.live.startupDir, s.live.startupEnv) {
 		return nil, errors.New("the API key appears in the guest startup state")
 	}
 	update := &LiveUpdate{session: s, destination: base.String(), model: model}
-	if update.destination == s.live.destination {
-		history, err := json.Marshal(s.agent.Messages())
-		if err != nil || credentials.inJSON(history) || credentials.inGuestState(s.agent.Cwd(), s.agent.Env()) {
-			return nil, errors.New("the API key conflicts with the retained conversation or guest state")
-		}
-	} else {
+	if update.destination != s.live.destination {
 		update.agent = clnkr.NewAgent(s.model, s.guest, s.live.startupDir)
 		update.agent.SetEnv(s.live.startupEnv)
 		update.agent.ActProtocol = clnkr.ActProtocolToolCalls
@@ -80,7 +69,7 @@ func (u *LiveUpdate) finish(commit bool) {
 	}
 	if commit {
 		*s.model = u.model
-		s.guest.credentials = u.model.credentials
+		s.guest.key = u.model.key
 		if u.agent != nil {
 			s.agent = u.agent
 		}
@@ -91,98 +80,31 @@ func (u *LiveUpdate) finish(commit bool) {
 	s.live.pending = nil
 }
 
-// Credentials remain blocked for the lifetime of the live session after rotation.
-type credentialSet []string
+type credential string
 
-func (keys credentialSet) including(key string) credentialSet {
-	if key == "" || slices.Contains(keys, key) {
-		return keys
-	}
-	return append(slices.Clone(keys), key)
+func (key credential) contains(value string) bool {
+	return key != "" && strings.Contains(value, string(key))
 }
 
-func (keys credentialSet) contains(value string) bool {
-	for _, key := range keys {
-		if strings.Contains(value, key) {
-			return true
-		}
-	}
-	return false
-}
-
-func (keys credentialSet) inJSON(data []byte) bool {
-	for _, key := range keys {
-		if screenModelJSON(data, key, 0) != nil {
-			return true
-		}
-	}
-	return false
-}
-
-func (keys credentialSet) inGuestState(dir string, env map[string]string) bool {
-	if keys.contains(dir) {
+func (key credential) inGuestState(dir string, env map[string]string) bool {
+	if key.contains(dir) {
 		return true
 	}
 	for name, value := range env {
-		if keys.contains(name + "=" + value) {
+		if key.contains(name + "=" + value) {
 			return true
 		}
 	}
 	return false
 }
 
-func (keys credentialSet) redact(value string) string {
-	for _, key := range keys {
-		value = strings.ReplaceAll(value, key, "[redacted]")
+func (key credential) redact(value string) string {
+	if key == "" {
+		return value
 	}
-	if keys.contains(value) {
+	value = strings.ReplaceAll(value, string(key), "[redacted]")
+	if key.contains(value) {
 		return ""
 	}
 	return value
-}
-
-type screenedModelTransport struct {
-	next        http.RoundTripper
-	credentials credentialSet
-}
-
-var errModelPreflight = errors.New("model request passed local validation")
-
-func checkLiveRequests(model clnkr.Model) error {
-	// The screening transport has no network delegate during validation.
-	ctx := context.Background()
-	_, queryErr := model.Query(ctx, nil)
-	_, finalErr := model.(clnkr.FinalSummaryModel).QueryFinal(ctx, nil)
-	if !errors.Is(queryErr, errModelPreflight) || !errors.Is(finalErr, errModelPreflight) {
-		return errors.New("the API key conflicts with the model request fields")
-	}
-	return nil
-}
-
-func (t *screenedModelTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	safe := t.safeRequest(req)
-	if !safe || t.next == nil {
-		if req.Body != nil {
-			req.Body.Close()
-		}
-		if safe {
-			return nil, errModelPreflight
-		}
-		return nil, errModelRequest
-	}
-	return t.next.RoundTrip(req)
-}
-
-func (t *screenedModelTransport) safeRequest(req *http.Request) bool {
-	// The Responses provider constructs each request from a replayable JSON body.
-	if req.GetBody == nil || t.credentials.contains(req.URL.String()) {
-		return false
-	}
-	replay, err := req.GetBody()
-	if err != nil {
-		return false
-	}
-	defer replay.Close()
-	body, err := io.ReadAll(replay)
-	return err == nil && !t.credentials.inJSON(body)
 }
