@@ -13,12 +13,11 @@ struct TurnEvent: Decodable {
         case commandFinished = "command_finished"
         case protocolFailure = "protocol_failure"
         case guestCleanupFailed = "guest_cleanup_failed"
-        case setupRequired = "setup_required"
         case clarification
         case completed, cancelled, failed
 
         var isTerminal: Bool {
-            self == .completed || self == .cancelled || self == .failed || self == .guestCleanupFailed || self == .setupRequired || self == .clarification
+            self == .completed || self == .cancelled || self == .failed || self == .guestCleanupFailed || self == .clarification
         }
     }
 
@@ -38,7 +37,6 @@ struct TurnEvent: Decodable {
     let waitID: Int64?
     let text: String?
     let choices: [String]?
-    let redirectURL: String?
     let command: String?
     let directory: Data?
     let stdout: String?
@@ -47,7 +45,6 @@ struct TurnEvent: Decodable {
 
     enum CodingKeys: String, CodingKey {
         case kind, text, choices, command, directory, stdout, stderr, outcome
-        case redirectURL = "destination"
         case waitID = "wait_id"
     }
 }

@@ -13,12 +13,11 @@ import (
 )
 
 func TestDiscardKeepsActiveCredential(t *testing.T) {
-	network := newFixtureNetwork(t)
 	auth := make(chan string, 1)
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
 		auth <- r.Header.Get("Authorization")
 		fmt.Fprint(w, responseWithText(fixtureDone))
-	}), false)
+	})
 	sink := make(testSink, 10)
 	session, err := NewLiveSession(testRunner{}, sink, fixtureState, server.URL, "fixture-model", fixtureKey, true)
 	if err != nil {
@@ -52,13 +51,12 @@ func TestDiscardKeepsActiveCredential(t *testing.T) {
 func TestUserTextSurvivesRotation(t *testing.T) {
 	const next = "second-fixture-key"
 	const prompt = "Keep this text: " + fixtureKey + " and " + next
-	network := newFixtureNetwork(t)
 	type request struct {
 		auth    string
 		matches int
 	}
 	requests := make(chan request, 1)
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Input []struct {
 				Role    string
@@ -80,7 +78,7 @@ func TestUserTextSurvivesRotation(t *testing.T) {
 			reply = strings.Replace(reply, "Wire exchange complete.", fixtureKey, 1)
 		}
 		fmt.Fprint(w, responseWithText(reply))
-	}), false)
+	})
 	sink := make(testSink, 10)
 	session, err := NewLiveSession(testRunner{}, sink, fixtureState, server.URL, "fixture-model", fixtureKey, true)
 	if err != nil {
@@ -120,9 +118,8 @@ func TestUserTextSurvivesRotation(t *testing.T) {
 
 func TestRotationProtectsActiveKeyInGuestHistoryAndEvents(t *testing.T) {
 	const replacement = "replacement-fixture-credential"
-	network := newFixtureNetwork(t)
 	var sequence atomic.Int32
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
 		if err != nil || strings.Contains(string(body), replacement) || r.Header.Get("Authorization") != "Bearer "+replacement {
 			t.Error("unexpected authorization or body after rotation")
@@ -138,7 +135,7 @@ func TestRotationProtectsActiveKeyInGuestHistoryAndEvents(t *testing.T) {
 		default:
 			t.Error("unexpected request after credential echo")
 		}
-	}), false)
+	})
 
 	var launches atomic.Int32
 	runner := testRunner{launch: func(id int64, request string, completion GuestCompletion) {

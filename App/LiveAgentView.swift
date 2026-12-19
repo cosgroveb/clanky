@@ -27,11 +27,6 @@ struct LiveAgentView: View {
                     ModelWaitFace(waitID: model.waitID)
                     GuestSetupView(model: model)
 
-                    if model.redirect != nil {
-                        Button("Review model settings") { editingSettings = true }
-                        Button("Keep current endpoint") { model.declineRedirect() }
-                    }
-
                     if developerMode { commandDetails }
 
                     if let answer = model.answer, !answer.isEmpty {
@@ -90,9 +85,6 @@ struct LiveAgentView: View {
                 if model.settings == nil { editingSettings = true }
                 await model.prepareGuest()
                 if model.guestState == .ready && model.needsSetup { editingSettings = true }
-            }
-            .onChange(of: model.redirect) { _, target in
-                if target != nil { editingSettings = true }
             }
         }
     }
@@ -225,8 +217,7 @@ private struct LiveModelSettingsView: View {
     init(model: LiveAgentModel, invitation: FamilySetup?) {
         self.invitation = invitation
         self.model = model
-        _endpoint = State(initialValue: invitation?.endpoint.absoluteString ?? (model.redirect == nil
-                          ? model.settings?.endpoint ?? "https://" : "https://"))
+        _endpoint = State(initialValue: invitation?.endpoint.absoluteString ?? model.settings?.endpoint ?? "https://")
         _modelID = State(initialValue: invitation?.modelID ?? model.settings?.modelID ?? "")
     }
 
@@ -252,17 +243,6 @@ private struct LiveModelSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let redirect = model.redirect {
-                    Section("Model redirect") {
-                        if let target = redirect.target {
-                            Text(verbatim: target)
-                                .textSelection(.enabled)
-                                .accessibilityIdentifier("redirect-url")
-                        }
-                        Text("Enter the new API base URL and an API key. To send the prompt again, tap Send after you save.")
-                    }
-                }
-
                 if let invitation {
                     Section("Family setup") {
                         Text("Clanky will send your messages and API key to this server.")

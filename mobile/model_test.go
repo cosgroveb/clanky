@@ -29,7 +29,6 @@ func responseWithText(parts ...string) string {
 }
 
 func TestLiveResponsesExchangeAndRotation(t *testing.T) {
-	network := newFixtureNetwork(t)
 	type wireRequest struct {
 		key  string
 		body string
@@ -37,7 +36,7 @@ func TestLiveResponsesExchangeAndRotation(t *testing.T) {
 	}
 	requests := make(chan wireRequest, 2)
 	var sequence atomic.Int32
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != "POST" {
 			t.Errorf("unexpected Responses request %s %s", r.Method, r.URL.Path)
 		}
@@ -57,7 +56,7 @@ func TestLiveResponsesExchangeAndRotation(t *testing.T) {
 			return
 		}
 		fmt.Fprint(w, responseWithText(fixtureDone))
-	}), false)
+	})
 
 	launches := make(chan string, 1)
 	runner := testRunner{launch: func(id int64, request string, completion GuestCompletion) {
@@ -202,10 +201,9 @@ func TestLiveResponsesExchangeAndRotation(t *testing.T) {
 }
 
 func TestLiveResponsesFinalSummaryUsesDoneOnlySchema(t *testing.T) {
-	network := newFixtureNetwork(t)
 	requests := make(chan string, 2)
 	var sequence atomic.Int32
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		requests <- string(body)
 		if sequence.Add(1) == 1 {
@@ -213,7 +211,7 @@ func TestLiveResponsesFinalSummaryUsesDoneOnlySchema(t *testing.T) {
 		} else {
 			fmt.Fprint(w, responseWithText(fixtureDone))
 		}
-	}), false)
+	})
 	runner := testRunner{launch: func(id int64, _ string, completion GuestCompletion) {
 		completion.Complete(id, `{"outcome":{"type":"exit","exit_code":0}}`)
 	}}
@@ -259,14 +257,13 @@ func TestLiveResponsesFinalSummaryUsesDoneOnlySchema(t *testing.T) {
 }
 
 func TestLiveResponsesCancelRequest(t *testing.T) {
-	network := newFixtureNetwork(t)
 	started, canceled := make(chan struct{}), make(chan struct{})
-	server := network.server(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	server := newFixtureServer(t, func(_ http.ResponseWriter, r *http.Request) {
 		io.Copy(io.Discard, r.Body)
 		close(started)
 		<-r.Context().Done()
 		close(canceled)
-	}), false)
+	})
 	sink := make(testSink, 10)
 	session, err := NewLiveSession(testRunner{}, sink, fixtureState, server.URL, "fixture-model", fixtureKey, true)
 	if err != nil {
@@ -288,35 +285,40 @@ func TestLiveResponsesCancelRequest(t *testing.T) {
 	}
 }
 
-func TestLiveResponsesReportsSanitizedRedirect(t *testing.T) {
-	network := newFixtureNetwork(t)
-	var unapproved atomic.Int32
-	target := network.server(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
-		unapproved.Add(1)
-	}), false)
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Location", strings.Replace(target.URL, "http://", "http://user:secret@", 1)+"/v1/responses?token="+fixtureKey+"#private")
-		w.WriteHeader(http.StatusTemporaryRedirect)
-	}), false)
+func TestLiveResponsesFailureLeavesSessionUsable(t *testing.T) {
+	var calls atomic.Int32
+	server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer "+fixtureKey {
+			t.Error("the session lost its credential")
+		}
+		if calls.Add(1) == 1 {
+			http.Error(w, "private provider details", http.StatusBadRequest)
+			return
+		}
+		fmt.Fprint(w, responseWithText(fixtureDone))
+	})
 	sink := make(testSink, 10)
-	session, err := NewLiveSession(testRunner{}, sink, fixtureState, server.URL+"/v1", "fixture-model", fixtureKey, true)
+	session, err := NewLiveSession(testRunner{}, sink, fixtureState, server.URL, "fixture-model", fixtureKey, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := session.Start(1, "do not forward this prompt"); err != nil {
+	if err := session.Start(1, "first request"); err != nil {
 		t.Fatal(err)
 	}
 	assertWait(t, sink, 1, 1)
-	if got := receive(t, sink).event; got.Kind != "setup_required" || got.Destination != target.URL+"/v1/responses" {
-		t.Fatalf("setup event = %+v", got)
+	if got := receive(t, sink).event; got.Kind != "failed" || got.Text != "The model could not finish the turn." || calls.Load() != 1 {
+		t.Fatalf("unexpected failure or retry: %+v, requests: %d", got, calls.Load())
 	}
-	if unapproved.Load() != 0 {
-		t.Fatal("the unapproved target received a redirected request")
+	if err := session.Start(2, "try again"); err != nil {
+		t.Fatal(err)
+	}
+	assertWait(t, sink, 2, 1)
+	if got := receive(t, sink).event; got.Kind != "completed" || calls.Load() != 2 {
+		t.Fatalf("unexpected retry result: %+v, requests: %d", got, calls.Load())
 	}
 }
 
 func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
-	network := newFixtureNetwork(t)
 	escapedKey := `\u0066` + fixtureKey[1:]
 	args, _ := json.Marshal(`{"command":"echo ` + escapedKey + `","workdir":null}`)
 	cleanCall := `{"output":[` + fixtureCall + `]}`
@@ -338,10 +340,10 @@ func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
 		{"joined final text", 200, responseWithText(split[0]+`\u0066i`, "x"+split[1])},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			server := network.server(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			server := newFixtureServer(t, func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(test.status)
 				fmt.Fprint(w, test.body)
-			}), false)
+			})
 			var launches atomic.Int32
 			runner := testRunner{launch: func(id int64, _ string, completion GuestCompletion) {
 				launches.Add(1)
@@ -381,16 +383,15 @@ func TestLiveResponsesRejectsCredentialEchoBeforeRetention(t *testing.T) {
 }
 
 func TestLiveResponsesRejectsCredentialInResolvedWorkdir(t *testing.T) {
-	network := newFixtureNetwork(t)
 	const key = "fixture-key/only-for-wire-tests"
 	const workdir = "fixture-key/placeholder/../only-for-wire-tests"
 	args, err := json.Marshal(`{"command":"pwd","workdir":"` + workdir + `"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := network.server(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := newFixtureServer(t, func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprint(w, `{"output":[{"type":"function_call","name":"bash","call_id":"call_1","arguments":`+string(args)+`}]}`)
-	}), false)
+	})
 	var launches atomic.Int32
 	runner := testRunner{launch: func(id int64, _ string, completion GuestCompletion) {
 		launches.Add(1)
@@ -432,10 +433,10 @@ func TestConversationWithoutBash(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
-			server := newFixtureNetwork(t).server(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			server := newFixtureServer(t, func(w http.ResponseWriter, r *http.Request) {
 				calls.Add(1)
 				fmt.Fprint(w, responseWithText(tc.turn))
-			}), false)
+			})
 			sink := make(testSink, 10)
 			session, err := NewLiveSession(testRunner{}, sink, fixtureState, server.URL, "fixture-model", fixtureKey, true)
 			if err != nil {

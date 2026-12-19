@@ -13,56 +13,40 @@ import (
 	"testing"
 )
 
-type fixtureNetwork struct {
-	t     *testing.T
-	pipes sync.Map
-}
+const fixtureKey = "fixture-key-only-for-wire-tests"
 
-func newFixtureNetwork(t *testing.T) *fixtureNetwork {
+func newFixtureServer(t *testing.T, handler http.HandlerFunc) *httptest.Server {
 	t.Helper()
-	original := modelTransport
-	transport := original.Clone()
-	transport.Proxy = http.ProxyFromEnvironment
-	network := &fixtureNetwork{t: t}
-	dial := transport.DialContext
-	transport.DialContext = func(ctx context.Context, networkType, address string) (net.Conn, error) {
-		if listener, ok := network.pipes.Load(address); ok {
-			return listener.(*fixtureListener).connect(ctx)
-		}
-		return dial(ctx, networkType, address)
-	}
-	modelTransport = transport
-	t.Cleanup(func() {
-		modelTransport = original
-		transport.CloseIdleConnections()
-	})
-	return network
-}
-
-func (n *fixtureNetwork) server(handler http.Handler, tls bool) *httptest.Server {
-	n.t.Helper()
 	listener, err := net.Listen("tcp4", "127.0.0.1:0")
 	if errors.Is(err, syscall.EPERM) || errors.Is(err, syscall.EACCES) {
-		n.t.Log("loopback bind denied; exercising the HTTP wire protocol with net.Pipe")
+		t.Log("loopback bind denied; exercising the HTTP wire protocol with net.Pipe")
 		port := int(fixturePort.Add(1)) + 30000
 		pipe := &fixtureListener{
 			address:     &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: port},
 			connections: make(chan net.Conn),
 			closed:      make(chan struct{}),
 		}
-		// Each test constructs fixtures before the client uses their addresses.
-		n.pipes.Store(pipe.address.String(), pipe)
+		// Only the serial, sandboxed tests need a dialer for the in-memory listener.
+		original := http.DefaultTransport
+		transport := original.(*http.Transport).Clone()
+		transport.DialContext = func(ctx context.Context, _, address string) (net.Conn, error) {
+			if address != pipe.Addr().String() {
+				return nil, fmt.Errorf("unexpected fixture address %s", address)
+			}
+			return pipe.connect(ctx)
+		}
+		http.DefaultTransport = transport
+		t.Cleanup(func() {
+			http.DefaultTransport = original
+			transport.CloseIdleConnections()
+		})
 		listener = pipe
 	} else if err != nil {
-		n.t.Fatal(err)
+		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: handler}}
-	if tls {
-		server.StartTLS()
-	} else {
-		server.Start()
-	}
-	n.t.Cleanup(server.Close)
+	server.Start()
+	t.Cleanup(server.Close)
 	return server
 }
 

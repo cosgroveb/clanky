@@ -13,8 +13,7 @@ import (
 )
 
 // EventSink receives ordered JSON events from a turn's Go goroutine.
-// Terminal kinds are completed, clarification, cancelled, failed, guest_cleanup_failed and setup_required.
-// The optional destination in setup_required is a display URL for the redirected request.
+// Terminal kinds are completed, clarification, cancelled, failed and guest_cleanup_failed.
 // A wait_id pairs model wait events, and directory contains base64 guest path bytes.
 type EventSink interface {
 	Event(turnID int64, eventJSON string)
@@ -35,16 +34,15 @@ type Session struct {
 }
 
 type bridgeEvent struct {
-	Kind        string                `json:"kind"`
-	Text        string                `json:"text,omitempty"`
-	Choices     []string              `json:"choices,omitempty"`
-	Command     string                `json:"command,omitempty"`
-	Directory   []byte                `json:"directory,omitempty"`
-	WaitID      int64                 `json:"wait_id,omitempty"`
-	Stdout      string                `json:"stdout,omitempty"`
-	Stderr      string                `json:"stderr,omitempty"`
-	Outcome     *clnkr.CommandOutcome `json:"outcome,omitempty"`
-	Destination string                `json:"destination,omitempty"`
+	Kind      string                `json:"kind"`
+	Text      string                `json:"text,omitempty"`
+	Choices   []string              `json:"choices,omitempty"`
+	Command   string                `json:"command,omitempty"`
+	Directory []byte                `json:"directory,omitempty"`
+	WaitID    int64                 `json:"wait_id,omitempty"`
+	Stdout    string                `json:"stdout,omitempty"`
+	Stderr    string                `json:"stderr,omitempty"`
+	Outcome   *clnkr.CommandOutcome `json:"outcome,omitempty"`
 }
 
 func newSession(model clnkr.Model, guest *guestExecutor, sink EventSink, directory string, env map[string]string) *Session {
@@ -146,7 +144,6 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 
 	s.mu.Lock()
 	terminal := "completed"
-	var redirect *redirectDestinationError
 	switch {
 	case s.guest.cleanupFailure != "":
 		s.unusable = true
@@ -155,8 +152,6 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 		terminal = "cancelled"
 	case errors.Is(err, clnkr.ErrClarificationNeeded) && clarification != nil && clarification.Question != "":
 		terminal = "clarification"
-	case errors.As(err, &redirect):
-		terminal = "setup_required"
 	case err != nil:
 		terminal = "failed"
 	}
@@ -173,9 +168,6 @@ func (s *Session) run(ctx context.Context, turnID int64, prompt string) {
 		answer = s.guest.cleanupFailure
 	case "cancelled":
 		answer = cancelMessage
-	case "setup_required":
-		answer = "Enter the new API base URL and key before submitting again."
-		event.Destination = redirect.target
 	case "failed":
 		answer = "The model could not finish the turn."
 	}
@@ -214,15 +206,10 @@ func (m waitModel) query(ctx context.Context, query func(context.Context, []clnk
 		return response, err
 	}
 	if err != nil {
-		var redirect *redirectDestinationError
-		switch {
-		case errors.As(err, &redirect):
-			return clnkr.Response{}, redirect
-		case errors.Is(err, clnkr.ErrContextLengthExceeded):
+		if errors.Is(err, clnkr.ErrContextLengthExceeded) {
 			return clnkr.Response{}, clnkr.ErrContextLengthExceeded
-		default:
-			return clnkr.Response{}, errModelRequest
 		}
+		return clnkr.Response{}, errModelRequest
 	}
 	directory := ctx.Value(modelDirectoryKey{}).(func() string)
 	key := string(m.key)
@@ -251,9 +238,6 @@ func resolvesToCredential(turn *clnkr.ActTurn, cwd, key string) bool {
 func (s *Session) emit(turnID int64, event bridgeEvent, key credential) {
 	if key != "" {
 		redact := key.redact
-		if key.contains(event.Destination) {
-			event.Destination = ""
-		}
 		event.Text = redact(event.Text)
 		event.Choices = slices.Clone(event.Choices)
 		for i, choice := range event.Choices {

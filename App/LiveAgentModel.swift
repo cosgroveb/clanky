@@ -8,10 +8,6 @@ final class LiveAgentModel: ObservableObject {
         case idle, preparing, ready, needsBash, failed(String), restartRequired
     }
 
-    struct Redirect: Equatable {
-        let target: String?
-    }
-
     struct Exchange {
         let question: String
         let reply: String
@@ -30,7 +26,6 @@ final class LiveAgentModel: ObservableObject {
     @Published private(set) var results: [TurnEvent] = []
     @Published private(set) var answer: String?
     @Published private(set) var choices: [String] = []
-    @Published private(set) var redirect: Redirect?
     @Published private var credentialUnavailable = false
 
     private let directory: URL
@@ -66,9 +61,9 @@ final class LiveAgentModel: ObservableObject {
     }
 
     var needsSetup: Bool { controller == nil || settings?.sharingAllowed != true }
-    var needsCredential: Bool { settings == nil || credentialUnavailable || redirect != nil }
+    var needsCredential: Bool { settings == nil || credentialUnavailable }
     var canSubmit: Bool {
-        !needsSetup && !running && redirect == nil
+        !needsSetup && !running
             && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
@@ -159,7 +154,6 @@ final class LiveAgentModel: ObservableObject {
         if session !== controller { activate(session) }
         settings = saved
         credentialUnavailable = false
-        redirect = nil
         if saved.destination != previous?.destination {
             history = []
             question = ""
@@ -167,12 +161,6 @@ final class LiveAgentModel: ObservableObject {
             answer = nil
             choices = []
         }
-        status = "Ready"
-    }
-
-    func declineRedirect() {
-        guard redirect != nil else { return }
-        redirect = nil
         status = "Ready"
     }
 
@@ -236,7 +224,7 @@ final class LiveAgentModel: ObservableObject {
             if !cancelling { status = "Working…" }
         case .protocolFailure:
             if !cancelling { status = "Waiting for a reply…" }
-        case .completed, .cancelled, .failed, .guestCleanupFailed, .setupRequired, .clarification:
+        case .completed, .cancelled, .failed, .guestCleanupFailed, .clarification:
             waitID = nil
             activeCommand = nil
             running = false
@@ -256,11 +244,6 @@ final class LiveAgentModel: ObservableObject {
                 answer = event.text
                 choices = event.choices ?? []
                 status = ""
-            case .setupRequired:
-                let target = event.redirectURL.flatMap { try? Self.canonicalDestination($0) }
-                redirect = Redirect(target: target)
-                prompt = question
-                status = "The model redirected the request. Review model settings."
             case .failed:
                 answer = incompleteReply
                 status = answer == nil ? (event.text ?? "Clanky couldn’t finish the reply.") : "Turn ended"

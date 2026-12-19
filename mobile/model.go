@@ -72,8 +72,7 @@ func prepareLiveModel(baseURL, modelID, apiKey string, allowHTTP bool) (url.URL,
 		return url.URL{}, waitModel{}, errors.New("enter a model ID and API base URL without the API key")
 	}
 
-	client := scopedModelClient(base, apiKey)
-	model := mobileprovider.NewResponses(base.String(), modelID, apiKey, assistantPrompt, client, nil)
+	model := mobileprovider.NewResponses(base.String(), modelID, apiKey, assistantPrompt, nil, nil)
 	return base, waitModel{Model: model, key: key}, nil
 }
 

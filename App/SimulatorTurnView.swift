@@ -197,7 +197,7 @@ private final class SimulatorTurnModel: ObservableObject {
             if !cancelling { status = "Command finished" }
         case .protocolFailure:
             status = "Model response failed validation."
-        case .completed, .cancelled, .failed, .guestCleanupFailed, .setupRequired, .clarification:
+        case .completed, .cancelled, .failed, .guestCleanupFailed, .clarification:
             activeCommand = nil
             running = false
             cancelling = false

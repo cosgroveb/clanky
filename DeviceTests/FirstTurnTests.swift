@@ -127,6 +127,7 @@ final class FirstTurnTests: XCTestCase {
                   body: done(cleanupSummary)),
             .init(accept: { $0.hasPrompt("Multiply") }, body: command("multiply", "printf %s $((765 * 43))")),
             .init(accept: { $0.hasResult("multiply", stdout: "32895") }, body: Data(), status: "400 Bad Request"),
+            .init(accept: { $0.hasPrompt("Try again") }, body: done("Ready again.")),
         ])
         defer { server.stop() }
         let endpoint = try server.start()
@@ -174,6 +175,9 @@ final class FirstTurnTests: XCTestCase {
         submit("Multiply", in: app)
         waitForLabel("Clanky couldn’t finish the reply. Last output:\n32895", on: app.staticTexts["final-answer"])
         XCTAssertFalse(app.staticTexts["stdout-0"].exists)
+        XCTAssertFalse(app.textFields["endpoint"].exists)
+        submit("Try again", in: app)
+        waitForLabel("Ready again.", on: app.staticTexts["final-answer"])
         app.buttons["model-settings"].tap()
         app.buttons["privacy-policy"].tap()
         XCTAssertTrue(app.navigationBars["Privacy Policy"].waitForExistence(timeout: 5))
