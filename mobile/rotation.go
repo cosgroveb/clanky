@@ -82,16 +82,16 @@ func (u *LiveUpdate) finish(commit bool) {
 
 type credential string
 
-func (key credential) contains(value string) bool {
+func (key credential) appearsIn(value string) bool {
 	return key != "" && strings.Contains(value, string(key))
 }
 
 func (key credential) inGuestState(dir string, env map[string]string) bool {
-	if key.contains(dir) {
+	if key.appearsIn(dir) {
 		return true
 	}
 	for name, value := range env {
-		if key.contains(name + "=" + value) {
+		if key.appearsIn(name + "=" + value) {
 			return true
 		}
 	}
@@ -103,7 +103,7 @@ func (key credential) redact(value string) string {
 		return value
 	}
 	value = strings.ReplaceAll(value, string(key), "[redacted]")
-	if key.contains(value) {
+	if key.appearsIn(value) {
 		return ""
 	}
 	return value

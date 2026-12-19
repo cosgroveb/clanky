@@ -73,7 +73,7 @@ func (g *guestExecutor) Execute(ctx context.Context, command string, dir string)
 	if g.runner == nil {
 		return guestFailure("guest runner is not configured")
 	}
-	if g.key.contains(command) || g.key.inGuestState(dir, g.env) {
+	if g.key.appearsIn(command) || g.key.inGuestState(dir, g.env) {
 		return guestFailure("the guest command contains a model credential")
 	}
 	state := guestState{Directory: []byte(dir)}

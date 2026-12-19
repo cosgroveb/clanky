@@ -68,7 +68,7 @@ func prepareLiveModel(baseURL, modelID, apiKey string, allowHTTP bool) (url.URL,
 	}
 	key := credential(apiKey)
 	modelID = strings.TrimSpace(modelID)
-	if modelID == "" || key.contains(modelID) || key.contains(base.String()) || key.contains(baseURL) {
+	if modelID == "" || key.appearsIn(modelID) || key.appearsIn(base.String()) || key.appearsIn(baseURL) {
 		return url.URL{}, waitModel{}, errors.New("enter a model ID and API base URL without the API key")
 	}
 
